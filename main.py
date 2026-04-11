@@ -36,7 +36,7 @@ def _ensure_model_cache(auction_id: int, cache_dir: Path, model_dir: Path) -> bo
 
 def main() -> None:
     cache_dir = Path("neso_cache_v1")
-    model_dir = Path("model_cache_v4")
+    model_dir = Path("model_cache_v5")
     cache_dir.mkdir(parents=True, exist_ok=True)
     model_dir.mkdir(parents=True, exist_ok=True)
 
@@ -62,7 +62,10 @@ def main() -> None:
             continue
 
     summary_stats.summarize_all(
-        cfg=summary_stats.SummaryConfig(model_cache_dir=model_dir),
+        cfg=summary_stats.SummaryConfig(
+            model_cache_dir=model_dir,
+            reports_dir=Path(f"reports_{model_dir.name}"),
+        ),
         auction_ids=auction_ids,
         side="SELL",
         print_table=True,

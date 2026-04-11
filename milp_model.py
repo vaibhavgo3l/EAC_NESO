@@ -159,7 +159,7 @@ def build_welfare_milp(
         for bid, df_b in sell_all.groupby("basketID"):
             if pd.isna(bid):
                 continue
-            subst = df_b[df_b["orderType"].str.upper() == "SUBSTITUTABLE CHILD"].index.tolist()
+            subst = df_b[df_b["orderType"].str.upper().str.replace(" ", "") == "SUBSTITUTABLECHILD"].index.tolist()
             if len(subst) > 1:
                 prob += pulp.lpSum(alpha_s[i] for i in subst) <= 1.0, f"sell_subst_{bid}"
 
