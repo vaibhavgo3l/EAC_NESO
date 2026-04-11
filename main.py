@@ -5,7 +5,7 @@ import milp_model
 import summary_stats
 
 
-AUCTION_IDS = list(range(1200, 1400))
+AUCTION_RANGE = (1200, 1399)
 
 
 def _ensure_input_cache(auction_id: int, cache_dir: Path) -> bool:
@@ -36,16 +36,24 @@ def _ensure_model_cache(auction_id: int, cache_dir: Path, model_dir: Path) -> bo
 
 def main() -> None:
     cache_dir = Path("neso_cache_v1")
-    model_dir = Path("model_cache_v3")
+    model_dir = Path("model_cache_v4")
     cache_dir.mkdir(parents=True, exist_ok=True)
     model_dir.mkdir(parents=True, exist_ok=True)
 
-    for aid in AUCTION_IDS:
+    cfg = fetch_and_cache.FetchConfig(cache_dir=cache_dir, timeout_s=120)
+    start, end = AUCTION_RANGE
+    print(f"Discovering auction IDs with data in range {start}–{end}…")
+    auction_ids = fetch_and_cache.discover_auction_ids_in_range(
+        start, end, timeout_s=cfg.timeout_s
+    )
+    print(f"Found {len(auction_ids)} auctions with data: {auction_ids}")
+
+    for aid in auction_ids:
         print("Downloading data:")
         print(aid)
         _ensure_input_cache(aid, cache_dir)
 
-    for aid in AUCTION_IDS:
+    for aid in auction_ids:
         print("running model:")
         print(aid)
         try:
@@ -55,7 +63,7 @@ def main() -> None:
 
     summary_stats.summarize_all(
         cfg=summary_stats.SummaryConfig(model_cache_dir=model_dir),
-        auction_ids=AUCTION_IDS,
+        auction_ids=auction_ids,
         side="SELL",
         print_table=True,
     )

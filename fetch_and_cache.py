@@ -23,13 +23,20 @@ class FetchConfig:
     timeout_s: int = 60
 
 
-def _request_json(url: str, *, params: dict, timeout_s: int) -> dict:
-    r = requests.get(url, params=params, timeout=timeout_s)
-    r.raise_for_status()
-    js = r.json()
-    if not js.get("success", False):
-        raise RuntimeError(f"CKAN request failed: {js}")
-    return js
+def _request_json(url: str, *, params: dict, timeout_s: int, max_retries: int = 3) -> dict:
+    for attempt in range(1, max_retries + 1):
+        try:
+            r = requests.get(url, params=params, timeout=timeout_s)
+            r.raise_for_status()
+            js = r.json()
+            if not js.get("success", False):
+                raise RuntimeError(f"CKAN request failed: {js}")
+            return js
+        except requests.exceptions.Timeout:
+            if attempt == max_retries:
+                raise
+            print(f"Timeout on attempt {attempt}/{max_retries}, retrying…")
+    raise RuntimeError("unreachable")
 
 
 def _fetch_resource_filtered(
@@ -118,6 +125,24 @@ def discover_recent_auction_ids(
     return out[:target]
 
 
+def discover_auction_ids_in_range(
+    start: int,
+    end: int,
+    *,
+    timeout_s: int,
+) -> List[int]:
+    """Return sorted list of auctionIDs in [start, end] that have BUY data."""
+    sql = (
+        'SELECT DISTINCT "auctionID" '
+        f'FROM "{BUY_RESOURCE_ID}" '
+        f'WHERE "auctionID" >= {int(start)} AND "auctionID" <= {int(end)} '
+        'ORDER BY "auctionID" ASC'
+    )
+    js = _request_json(DATASTORE_SEARCH_SQL, params={"sql": sql}, timeout_s=timeout_s)
+    recs = js.get("result", {}).get("records", [])
+    return sorted(int(r["auctionID"]) for r in recs if r.get("auctionID") is not None)
+
+
 def fetch_and_cache_one(
     auction_id: int,
     cfg: FetchConfig,
@@ -130,18 +155,22 @@ def fetch_and_cache_one(
     if cache_file.exists() and not force:
         return True, cache_file
 
-    buy_df = _fetch_resource_filtered(
-        BUY_RESOURCE_ID,
-        auction_id=auction_id,
-        chunk_size=cfg.chunk_size,
-        timeout_s=cfg.timeout_s,
-    )
-    sell_df = _fetch_resource_filtered(
-        SELL_RESOURCE_ID,
-        auction_id=auction_id,
-        chunk_size=cfg.chunk_size,
-        timeout_s=cfg.timeout_s,
-    )
+    try:
+        buy_df = _fetch_resource_filtered(
+            BUY_RESOURCE_ID,
+            auction_id=auction_id,
+            chunk_size=cfg.chunk_size,
+            timeout_s=cfg.timeout_s,
+        )
+        sell_df = _fetch_resource_filtered(
+            SELL_RESOURCE_ID,
+            auction_id=auction_id,
+            chunk_size=cfg.chunk_size,
+            timeout_s=cfg.timeout_s,
+        )
+    except requests.exceptions.Timeout:
+        print(f"Skipping auction {auction_id} — timed out after all retries.")
+        return False, None
 
     if buy_df.empty or sell_df.empty:
         return False, None

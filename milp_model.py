@@ -155,6 +155,14 @@ def build_welfare_milp(
             for c in childs:
                 prob += alpha_s[c] <= alpha_s[p_idx]
 
+        # substitutable children within each basket: sum of acceptance ratios <= 1
+        for bid, df_b in sell_all.groupby("basketID"):
+            if pd.isna(bid):
+                continue
+            subst = df_b[df_b["orderType"].str.upper() == "SUBSTITUTABLE CHILD"].index.tolist()
+            if len(subst) > 1:
+                prob += pulp.lpSum(alpha_s[i] for i in subst) <= 1.0, f"sell_subst_{bid}"
+
     # looped baskets => equal parent acceptance
     if "loopedBasketID" in sell_all.columns and "basketID" in sell_all.columns:
         baskets_with_parent = parent_idx_by_basket
