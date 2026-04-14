@@ -1,0 +1,96 @@
+{
+  "auction_id": 1378,
+  "P1": {
+    "tested": true,
+    "total_accepted": 2389,
+    "paradox_count": 279,
+    "paradox_rate": 0.11678526580159063,
+    "excess_mean": 1.2456272401433692,
+    "excess_max": 8.0,
+    "by_order_type": {
+      "PARENT": 279
+    },
+    "by_product": {
+      "DCH": 29,
+      "DCL": 52,
+      "DMH": 5,
+      "DML": 8,
+      "DRH": 1,
+      "DRL": 1,
+      "NQR": 63,
+      "PQR": 120
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 332,
+    "unequal_families": 2,
+    "violation_rate": 0.006024096385542169,
+    "violated_details": [
+      {
+        "loopedBasketID": 295.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 297.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 56,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 62,
+    "C2_total_units": 87,
+    "C2_rate": 0.7126436781609196
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 132,
+    "mean_mw": 249.1590909090909,
+    "median_mw": 187.5,
+    "min_mw": 80.0,
+    "max_mw": 1070.0,
+    "std_mw": 248.05317213298076,
+    "pct_on_50mw_boundary": 0.015151515151515152,
+    "pct_on_100mw_boundary": 0.0,
+    "top_volume_levels_mw": {
+      "100": 34,
+      "200": 32,
+      "150": 26,
+      "250": 21,
+      "300": 6,
+      "1000": 5,
+      "1050": 4,
+      "950": 3,
+      "350": 1
+    },
+    "marginal_accepted_orders": 16,
+    "total_accepted_orders": 2389,
+    "marginal_rate": 0.006697362913352867,
+    "buy_paradoxical_allowed": 416,
+    "buy_paradoxical_accepted": 265
+  }
+}

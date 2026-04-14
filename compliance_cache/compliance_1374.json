@@ -1,0 +1,116 @@
+{
+  "auction_id": 1374,
+  "P1": {
+    "tested": true,
+    "total_accepted": 3737,
+    "paradox_count": 288,
+    "paradox_rate": 0.07706716617607706,
+    "excess_mean": 1.6851041666666666,
+    "excess_max": 18.8,
+    "by_order_type": {
+      "CHILD": 2,
+      "PARENT": 286
+    },
+    "by_product": {
+      "DCH": 87,
+      "DCL": 45,
+      "DMH": 18,
+      "DML": 1,
+      "DRH": 17,
+      "DRL": 18,
+      "NQR": 48,
+      "PQR": 54
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 464,
+    "unequal_families": 5,
+    "violation_rate": 0.010775862068965518,
+    "violated_details": [
+      {
+        "loopedBasketID": 134.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 269.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 270.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 272.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 428.0,
+        "n_baskets": 8,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 66,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 80,
+    "C2_total_units": 127,
+    "C2_rate": 0.6299212598425197
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 130,
+    "mean_mw": 413.4307692307692,
+    "median_mw": 300.0,
+    "min_mw": 1.0,
+    "max_mw": 1425.0,
+    "std_mw": 307.086105150219,
+    "pct_on_50mw_boundary": 0.5076923076923077,
+    "pct_on_100mw_boundary": 0.4846153846153846,
+    "top_volume_levels_mw": {
+      "300": 52,
+      "500": 28,
+      "250": 12,
+      "450": 7,
+      "200": 6,
+      "0": 6,
+      "1350": 4,
+      "1300": 3,
+      "1200": 3,
+      "100": 2
+    },
+    "marginal_accepted_orders": 48,
+    "total_accepted_orders": 3737,
+    "marginal_rate": 0.012844527696012844,
+    "buy_paradoxical_allowed": 416,
+    "buy_paradoxical_accepted": 260
+  }
+}

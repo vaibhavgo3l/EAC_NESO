@@ -1,0 +1,96 @@
+{
+  "auction_id": 1257,
+  "P1": {
+    "tested": true,
+    "total_accepted": 2299,
+    "paradox_count": 273,
+    "paradox_rate": 0.11874728142670726,
+    "excess_mean": 1.5385347985347986,
+    "excess_max": 6.9399999999999995,
+    "by_order_type": {
+      "CHILD": 10,
+      "PARENT": 263
+    },
+    "by_product": {
+      "DCH": 86,
+      "DMH": 7,
+      "DRH": 20,
+      "DRL": 4,
+      "NQR": 94,
+      "PQR": 62
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 424,
+    "unequal_families": 2,
+    "violation_rate": 0.0047169811320754715,
+    "violated_details": [
+      {
+        "loopedBasketID": 118.0,
+        "n_baskets": 8,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 585.0,
+        "n_baskets": 8,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 18,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 65,
+    "C2_total_units": 91,
+    "C2_rate": 0.7142857142857143
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 132,
+    "mean_mw": 229.29545454545453,
+    "median_mw": 169.0,
+    "min_mw": 30.0,
+    "max_mw": 1029.0,
+    "std_mw": 207.94928499721752,
+    "pct_on_50mw_boundary": 0.015151515151515152,
+    "pct_on_100mw_boundary": 0.007575757575757576,
+    "top_volume_levels_mw": {
+      "150": 38,
+      "200": 33,
+      "100": 22,
+      "250": 11,
+      "50": 10,
+      "850": 5,
+      "350": 3,
+      "300": 2,
+      "800": 2,
+      "1000": 1
+    },
+    "marginal_accepted_orders": 21,
+    "total_accepted_orders": 2299,
+    "marginal_rate": 0.009134406263592866,
+    "buy_paradoxical_allowed": 418,
+    "buy_paradoxical_accepted": 285
+  }
+}

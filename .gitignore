@@ -1,8 +1,8 @@
 # Data caches — large binary files, not tracked
 model_cache_v*/
 neso_cache_v*/
-reports/
 reports_model_cache_v*/
+reports/
 
 # Python
 __pycache__/

@@ -1,0 +1,110 @@
+{
+  "auction_id": 1356,
+  "P1": {
+    "tested": true,
+    "total_accepted": 2617,
+    "paradox_count": 246,
+    "paradox_rate": 0.09400076423385556,
+    "excess_mean": 1.326463414634146,
+    "excess_max": 6.789999999999999,
+    "by_order_type": {
+      "CHILD": 4,
+      "PARENT": 242
+    },
+    "by_product": {
+      "DCH": 89,
+      "DCL": 6,
+      "DMH": 13,
+      "DML": 1,
+      "DRH": 3,
+      "DRL": 5,
+      "NQR": 34,
+      "PQR": 95
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 390,
+    "unequal_families": 4,
+    "violation_rate": 0.010256410256410256,
+    "violated_details": [
+      {
+        "loopedBasketID": 19.0,
+        "n_baskets": 3,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 68.0,
+        "n_baskets": 2,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 306.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 308.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 18,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 74,
+    "C2_total_units": 109,
+    "C2_rate": 0.6788990825688074
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 129,
+    "mean_mw": 268.90697674418607,
+    "median_mw": 224.0,
+    "min_mw": 1.0,
+    "max_mw": 1050.0,
+    "std_mw": 233.32053481600994,
+    "pct_on_50mw_boundary": 0.03875968992248062,
+    "pct_on_100mw_boundary": 0.031007751937984496,
+    "top_volume_levels_mw": {
+      "100": 22,
+      "150": 21,
+      "250": 21,
+      "300": 18,
+      "200": 14,
+      "400": 6,
+      "350": 6,
+      "0": 5,
+      "950": 4,
+      "50": 4
+    },
+    "marginal_accepted_orders": 17,
+    "total_accepted_orders": 2617,
+    "marginal_rate": 0.006495987772258311,
+    "buy_paradoxical_allowed": 432,
+    "buy_paradoxical_accepted": 285
+  }
+}

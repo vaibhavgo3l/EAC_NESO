@@ -1,0 +1,91 @@
+{
+  "auction_id": 1320,
+  "P1": {
+    "tested": true,
+    "total_accepted": 1933,
+    "paradox_count": 139,
+    "paradox_rate": 0.0719089498189343,
+    "excess_mean": 2.490215827338129,
+    "excess_max": 8.190000000000001,
+    "by_order_type": {
+      "CHILD": 11,
+      "PARENT": 128
+    },
+    "by_product": {
+      "DCH": 40,
+      "DCL": 20,
+      "DMH": 6,
+      "DML": 13,
+      "DRH": 3,
+      "DRL": 5,
+      "NQR": 19,
+      "PQR": 33
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 366,
+    "unequal_families": 1,
+    "violation_rate": 0.00273224043715847,
+    "violated_details": [
+      {
+        "loopedBasketID": 342.0,
+        "n_baskets": 4,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 0,
+    "violated": 0,
+    "violation_rate": 0.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 58,
+    "C2_total_units": 74,
+    "C2_rate": 0.7837837837837838
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 132,
+    "mean_mw": 183.37878787878788,
+    "median_mw": 93.0,
+    "min_mw": 12.0,
+    "max_mw": 983.0,
+    "std_mw": 247.29909293854624,
+    "pct_on_50mw_boundary": 0.022727272727272728,
+    "pct_on_100mw_boundary": 0.007575757575757576,
+    "top_volume_levels_mw": {
+      "100": 36,
+      "150": 26,
+      "50": 23,
+      "0": 17,
+      "200": 9,
+      "900": 5,
+      "950": 5,
+      "350": 3,
+      "300": 3,
+      "250": 2
+    },
+    "marginal_accepted_orders": 12,
+    "total_accepted_orders": 1933,
+    "marginal_rate": 0.006207966890843249,
+    "buy_paradoxical_allowed": 413,
+    "buy_paradoxical_accepted": 241
+  }
+}

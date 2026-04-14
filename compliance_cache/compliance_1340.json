@@ -1,0 +1,98 @@
+{
+  "auction_id": 1340,
+  "P1": {
+    "tested": true,
+    "total_accepted": 2172,
+    "paradox_count": 245,
+    "paradox_rate": 0.11279926335174954,
+    "excess_mean": 2.2081632653061227,
+    "excess_max": 13.49,
+    "by_order_type": {
+      "CHILD": 7,
+      "PARENT": 238
+    },
+    "by_product": {
+      "DCH": 86,
+      "DCL": 25,
+      "DMH": 17,
+      "DML": 10,
+      "DRH": 5,
+      "DRL": 3,
+      "NQR": 38,
+      "PQR": 61
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 384,
+    "unequal_families": 2,
+    "violation_rate": 0.005208333333333333,
+    "violated_details": [
+      {
+        "loopedBasketID": 272.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 314.0,
+        "n_baskets": 7,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 18,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 67,
+    "C2_total_units": 103,
+    "C2_rate": 0.6504854368932039
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 132,
+    "mean_mw": 245.53030303030303,
+    "median_mw": 182.0,
+    "min_mw": 6.0,
+    "max_mw": 1024.0,
+    "std_mw": 232.49045074537355,
+    "pct_on_50mw_boundary": 0.06060606060606061,
+    "pct_on_100mw_boundary": 0.030303030303030304,
+    "top_volume_levels_mw": {
+      "150": 28,
+      "200": 28,
+      "100": 22,
+      "250": 17,
+      "300": 12,
+      "50": 6,
+      "900": 4,
+      "950": 4,
+      "0": 4,
+      "1000": 3
+    },
+    "marginal_accepted_orders": 15,
+    "total_accepted_orders": 2172,
+    "marginal_rate": 0.006906077348066298,
+    "buy_paradoxical_allowed": 411,
+    "buy_paradoxical_accepted": 253
+  }
+}

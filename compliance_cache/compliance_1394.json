@@ -1,0 +1,127 @@
+{
+  "auction_id": 1394,
+  "P1": {
+    "tested": true,
+    "total_accepted": 4019,
+    "paradox_count": 232,
+    "paradox_rate": 0.05772580243841752,
+    "excess_mean": 1.1889655172413796,
+    "excess_max": 8.200000000000001,
+    "by_order_type": {
+      "CHILD": 3,
+      "PARENT": 229
+    },
+    "by_product": {
+      "DCH": 89,
+      "DCL": 24,
+      "DMH": 25,
+      "DRH": 25,
+      "DRL": 1,
+      "NQR": 39,
+      "PQR": 29
+    }
+  },
+  "L1": {
+    "tested": true,
+    "loop_families": 488,
+    "unequal_families": 7,
+    "violation_rate": 0.014344262295081968,
+    "violated_details": [
+      {
+        "loopedBasketID": 153.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 154.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 261.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 262.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 263.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 264.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      },
+      {
+        "loopedBasketID": 265.0,
+        "n_baskets": 6,
+        "alpha_min": 0.0,
+        "alpha_max": 1.0
+      }
+    ]
+  },
+  "S1": {
+    "tested": true,
+    "baskets": 54,
+    "violated": 0,
+    "violation_rate": 0.0,
+    "max_sum": 1.0
+  },
+  "C1": {
+    "tested": true,
+    "C1_overlap_pairs": 0,
+    "C1_violated_units": 0,
+    "C1_violation_rate": 0.0
+  },
+  "C2": {
+    "tested": true,
+    "C2_multi_product_units": 84,
+    "C2_total_units": 118,
+    "C2_rate": 0.711864406779661
+  },
+  "J1": {
+    "tested": true,
+    "families": 0,
+    "unequal_families": 0,
+    "violation_rate": 0.0
+  },
+  "VOL": {
+    "tested": true,
+    "windows": 132,
+    "mean_mw": 393.6363636363636,
+    "median_mw": 300.0,
+    "min_mw": 32.0,
+    "max_mw": 1254.0,
+    "std_mw": 256.11190359398455,
+    "pct_on_50mw_boundary": 0.5378787878787878,
+    "pct_on_100mw_boundary": 0.5227272727272727,
+    "top_volume_levels_mw": {
+      "300": 61,
+      "500": 20,
+      "450": 6,
+      "1150": 6,
+      "250": 6,
+      "350": 6,
+      "200": 6,
+      "400": 4,
+      "150": 4,
+      "100": 4
+    },
+    "marginal_accepted_orders": 52,
+    "total_accepted_orders": 4019,
+    "marginal_rate": 0.012938541925852202,
+    "buy_paradoxical_allowed": 420,
+    "buy_paradoxical_accepted": 272
+  }
+}
