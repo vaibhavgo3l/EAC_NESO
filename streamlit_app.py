@@ -1066,8 +1066,170 @@ else:
 
 st.divider()
 
-# ── SECTION 14 ── Summary of Hypotheses  ──────────────────────────────────────
-st.header("14. Summary of Hypotheses")
+# ── SECTION 14 ── Implied Clearing Prices ──────────────────────────────────────
+st.header("14. Implied Clearing Prices — Model vs NESO")
+st.markdown("""
+The model-implied clearing price for a window is the highest `priceLimit` among
+all accepted sell orders (`alpha > 0`) in that window.  Under a uniform-price
+mechanism this is the marginal seller's offer — the price at which the last
+unit was procured.
+
+NESO's actual clearing price is read directly from the `clearingPrice` column.
+
+Comparing these by product and service type shows whether the model is procuring
+at similar prices to NESO, or systematically over/under-paying at the margin.
+""")
+
+
+@st.cache_data
+def _cp_cache_mtime():
+    v8_mtimes = [p.stat().st_mtime for p in Path('model_cache_v8').glob('milp_v8_solution_*.pkl')] if Path('model_cache_v8').exists() else []
+    v9_mtimes = [p.stat().st_mtime for p in Path('model_cache_v9').glob('milp_v9_solution_*.pkl')] if Path('model_cache_v9').exists() else []
+    all_m = v8_mtimes + v9_mtimes
+    return max(all_m) if all_m else 0
+
+
+@st.cache_data
+def load_clearing_prices(_mtime=None):
+    """Return long-form df: auction_id, product, serviceType, window_key,
+       neso_cp, model_cp_v5, model_cp_v8, model_cp_v9."""
+    _eps = 1e-4
+    rows = []
+
+    for f in sorted(Path('model_cache_v8').glob('milp_v8_solution_*.pkl')):
+        aid = int(f.stem.split('_')[-1])
+        obj = pd.read_pickle(f)
+        sell = obj.get('sell_all')
+        if sell is None or sell.empty:
+            continue
+        for wk, grp in sell.groupby('window_key'):
+            product, stype = wk[0], wk[1]
+            neso_cp_vals = grp['clearingPrice'].dropna() if 'clearingPrice' in grp.columns else pd.Series(dtype=float)
+            neso_cp = float(neso_cp_vals.iloc[0]) if not neso_cp_vals.empty else np.nan
+
+            def _mcp(col):
+                acc = grp[pd.to_numeric(grp.get(col, 0), errors='coerce').fillna(0) > _eps]
+                if acc.empty:
+                    return np.nan
+                return float(pd.to_numeric(acc['priceLimit'], errors='coerce').max())
+
+            rows.append({
+                'auction_id': aid, 'product': product, 'serviceType': stype,
+                'neso_cp': neso_cp,
+                'model_cp_v5': _mcp('alpha_model'),
+                'model_cp_v8': _mcp('alpha_v8'),
+            })
+
+    df_v8 = pd.DataFrame(rows)
+
+    # Merge v9 CPs from the v9 cache
+    v9_rows = []
+    for f in sorted(Path('model_cache_v9').glob('milp_v9_solution_*.pkl')):
+        aid = int(f.stem.split('_')[-1])
+        obj = pd.read_pickle(f)
+        sell = obj.get('sell_all')
+        if sell is None or sell.empty:
+            continue
+        for wk, grp in sell.groupby('window_key'):
+            product, stype = wk[0], wk[1]
+            acc = grp[pd.to_numeric(grp.get('alpha_v9', 0), errors='coerce').fillna(0) > _eps]
+            v9_cp = float(pd.to_numeric(acc['priceLimit'], errors='coerce').max()) if not acc.empty else np.nan
+            v9_rows.append({'auction_id': aid, 'product': product, 'serviceType': stype, 'model_cp_v9': v9_cp})
+
+    if v9_rows:
+        df_v9 = pd.DataFrame(v9_rows)
+        df = df_v8.merge(df_v9, on=['auction_id', 'product', 'serviceType'], how='left')
+    else:
+        df = df_v8
+        df['model_cp_v9'] = np.nan
+
+    return df
+
+
+with st.spinner("Computing clearing prices..."):
+    cp_df = load_clearing_prices(_mtime=_cp_cache_mtime())
+
+if cp_df.empty:
+    st.warning("No v8 cache found. Run `python milp_model.py v8` first.")
+else:
+    products_all  = sorted(cp_df['product'].unique())
+    stypes_all    = sorted(cp_df['serviceType'].unique())
+
+    col_v, col_s = st.columns([3, 2])
+    with col_v:
+        sel_versions = st.multiselect(
+            "Model versions", ['v5', 'v8', 'v9'], default=['v8', 'v9'],
+            key='cp_versions',
+        )
+    with col_s:
+        sel_stype = st.selectbox("Service type", ['All'] + stypes_all, key='cp_stype')
+
+    cp_plot = cp_df.copy()
+    if sel_stype != 'All':
+        cp_plot = cp_plot[cp_plot['serviceType'] == sel_stype]
+
+    # ── Box plots: one per product, NESO + selected model versions ──
+    version_cols = {'v5': ('model_cp_v5', '#b0c4de'), 'v8': ('model_cp_v8', '#2196F3'), 'v9': ('model_cp_v9', '#4CAF50')}
+    traces_to_show = [('NESO', 'neso_cp', '#E91E63')] + \
+                     [(v, version_cols[v][0], version_cols[v][1]) for v in sel_versions if v in version_cols]
+
+    fig = go.Figure()
+    for label, col, colour in traces_to_show:
+        if col not in cp_plot.columns:
+            continue
+        for prod in products_all:
+            sub = cp_plot[cp_plot['product'] == prod][col].dropna()
+            fig.add_trace(go.Box(
+                y=sub.values,
+                name=label,
+                legendgroup=label,
+                showlegend=(prod == products_all[0]),
+                x=[prod] * len(sub),
+                marker_color=colour,
+                boxmean='sd',
+            ))
+
+    fig.update_layout(
+        boxmode='group',
+        height=480,
+        title='Clearing price distribution by product — NESO vs model',
+        xaxis_title='Product',
+        yaxis_title='Clearing price (£/MW/h)',
+        legend_title='Version',
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+    # ── Summary table ──
+    st.subheader("Mean / median clearing price by product and service type")
+    agg_cols = ['neso_cp'] + [version_cols[v][0] for v in sel_versions if v in version_cols and version_cols[v][0] in cp_plot.columns]
+    rename = {'neso_cp': 'NESO', 'model_cp_v5': 'v5', 'model_cp_v8': 'v8', 'model_cp_v9': 'v9'}
+    summary = (
+        cp_plot.groupby(['product', 'serviceType'])[agg_cols]
+        .agg(['mean', 'median'])
+        .round(2)
+    )
+    summary.columns = [f"{rename.get(c, c)} {stat}" for c, stat in summary.columns]
+    st.dataframe(summary, use_container_width=True)
+
+    # ── Delta table: model minus NESO ──
+    st.subheader("Model implied CP minus NESO CP (mean over all auctions)")
+    delta_rows = []
+    for prod, grp in cp_plot.groupby('product'):
+        row = {'product': prod}
+        neso_mean = grp['neso_cp'].mean()
+        row['NESO mean'] = round(neso_mean, 2)
+        for v in ['v5', 'v8', 'v9']:
+            c = version_cols[v][0]
+            if c in grp.columns:
+                delta = grp[c].mean() - neso_mean
+                row[f'Δ {v}'] = round(delta, 2)
+        delta_rows.append(row)
+    st.dataframe(pd.DataFrame(delta_rows).set_index('product'), use_container_width=True)
+
+st.divider()
+
+# ── SECTION 15 ── Summary of Hypotheses  ──────────────────────────────────────
+st.header("15. Summary of Hypotheses")
 st.markdown("""
 ### H1 — Missing pricing/surplus stage — ADDRESSED in v6
 v5 solved only the **volume problem**. v6 adds a **pricing/surplus filter**: sell orders with
