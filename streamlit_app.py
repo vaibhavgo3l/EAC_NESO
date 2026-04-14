@@ -905,17 +905,13 @@ st.header("13. v9 — Volume Target + Relaxed Concomitant")
 st.markdown("""
 **What v9 changes (on top of v8):**
 
-1. **Volume target constraint** — Instead of the MILP choosing its own procurement volume,
-   each window is constrained to exactly NESO's observed `executedQuantity` sum.  The model
-   still picks *which* orders fill the target via welfare maximisation; only the *how much*
-   is fixed.  This enables proper price counterfactual analysis: change a bid price and
-   re-run to see which orders displace each other, holding procurement volume constant.
-
-2. **Relaxed concomitant constraint** — The compliance audit showed NESO routinely accepts
-   the same provider for DCH + DCL simultaneously (~65 % of accepted units per auction).
-   The old constraint grouped by `auctionUnit` alone, blocking this.  v9 groups by
-   `(auctionUnit, auctionProduct)`, so providers can now be accepted for multiple products
-   in the same window — matching NESO's actual behaviour.
+**Relaxed concomitant constraint** — The compliance audit showed NESO routinely accepts
+the same provider for DCH + DCL simultaneously (~65 % of accepted units per auction).
+The v8 constraint grouped by `auctionUnit` alone, blocking this pattern entirely.
+v9 groups by `(auctionUnit, auctionProduct)`, so providers can be accepted for multiple
+products in the same window — matching NESO's actual behaviour.  The constraint still
+fires if the same provider submits two overlapping baskets for the *same* product, which
+never happens in practice (C1 = 0 violations in the compliance audit).
 
 **v9 is built with `python milp_model.py v9`.**  The pickle includes v5, v8, and v9
 acceptance columns for direct comparison.
@@ -924,8 +920,16 @@ acceptance columns for direct comparison.
 MODEL_CACHE_V9 = Path('model_cache_v9')
 
 
+def _v9_cache_mtime():
+    """Returns the newest mtime in model_cache_v9, used as cache-buster."""
+    if not MODEL_CACHE_V9.exists():
+        return 0
+    mtimes = [p.stat().st_mtime for p in MODEL_CACHE_V9.glob("milp_v9_solution_*.pkl")]
+    return max(mtimes) if mtimes else 0
+
+
 @st.cache_data
-def load_v9_data():
+def load_v9_data(_mtime=None):
     """Load v9 cache. Returns sell df with v5, v8, and v9 columns."""
     if not MODEL_CACHE_V9.exists():
         return None, None
@@ -971,7 +975,7 @@ def load_v9_data():
 
 
 with st.spinner("Loading v9 data..."):
-    sell9, buy9 = load_v9_data()
+    sell9, buy9 = load_v9_data(_mtime=_v9_cache_mtime())
 
 if sell9 is None:
     st.warning("model_cache_v9 not found. Run `python milp_model.py v9` to generate it.")
@@ -1006,7 +1010,7 @@ else:
     st.dataframe(cmp9, use_container_width=True)
 
     fig = make_subplots(rows=1, cols=3,
-                        subplot_titles=['v5 (original MILP)', 'v8 (pre-filtered)', 'v9 (vol target + relaxed concomitant)'])
+                        subplot_titles=['v5 (original MILP)', 'v8 (pre-filtered)', 'v9 (relaxed concomitant)'])
     for col_idx, col in enumerate(['cat_v5', 'cat_v8', 'cat_v9'], start=1):
         cts = sell9[col].value_counts().reindex(CAT_ORDER).fillna(0)
         fig.add_trace(go.Bar(
