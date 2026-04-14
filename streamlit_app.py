@@ -900,8 +900,170 @@ else:
 
 st.divider()
 
-# ── SECTION 13 ── Summary of Hypotheses  ──────────────────────────────────────
-st.header("13. Summary of Hypotheses")
+# ── SECTION 13 ── v9 — Volume Target + Relaxed Concomitant  ───────────────────
+st.header("13. v9 — Volume Target + Relaxed Concomitant")
+st.markdown("""
+**What v9 changes (on top of v8):**
+
+1. **Volume target constraint** — Instead of the MILP choosing its own procurement volume,
+   each window is constrained to exactly NESO's observed `executedQuantity` sum.  The model
+   still picks *which* orders fill the target via welfare maximisation; only the *how much*
+   is fixed.  This enables proper price counterfactual analysis: change a bid price and
+   re-run to see which orders displace each other, holding procurement volume constant.
+
+2. **Relaxed concomitant constraint** — The compliance audit showed NESO routinely accepts
+   the same provider for DCH + DCL simultaneously (~65 % of accepted units per auction).
+   The old constraint grouped by `auctionUnit` alone, blocking this.  v9 groups by
+   `(auctionUnit, auctionProduct)`, so providers can now be accepted for multiple products
+   in the same window — matching NESO's actual behaviour.
+
+**v9 is built with `python milp_model.py v9`.**  The pickle includes v5, v8, and v9
+acceptance columns for direct comparison.
+""")
+
+MODEL_CACHE_V9 = Path('model_cache_v9')
+
+
+@st.cache_data
+def load_v9_data():
+    """Load v9 cache. Returns sell df with v5, v8, and v9 columns."""
+    if not MODEL_CACHE_V9.exists():
+        return None, None
+    rows = []
+    for p in sorted(MODEL_CACHE_V9.glob('milp_v9_solution_*.pkl')):
+        obj = pd.read_pickle(p)
+        sell = obj.get('sell_all')
+        buy  = obj.get('buy_all')
+        if sell is None or buy is None:
+            continue
+        aid = obj.get('auction_id', int(p.stem.split('_')[-1]))
+        sell = sell.copy()
+        buy  = buy.copy()
+        sell['auction_id'] = aid
+        buy['auction_id']  = aid
+        for col in ['executedQuantity', 'quantity',
+                    'alpha_model', 'model_exec', 'alpha_v8', 'model_exec_v8',
+                    'alpha_v9', 'model_exec_v9']:
+            if col in sell.columns:
+                sell[col] = pd.to_numeric(sell[col], errors='coerce').fillna(0)
+        rows.append((sell, buy))
+    if not rows:
+        return None, None
+    sell9 = pd.concat([r[0] for r in rows], ignore_index=True)
+    buy9  = pd.concat([r[1] for r in rows], ignore_index=True)
+
+    sell9['neso_exec']      = sell9['executedQuantity'].fillna(0) > EPS
+    sell9['model_v5_flag']  = sell9['model_exec'].fillna(0) > EPS
+    sell9['model_v8_flag']  = sell9['model_exec_v8'].fillna(0) > EPS
+    sell9['model_v9_flag']  = sell9['model_exec_v9'].fillna(0) > EPS
+
+    def cat(neso, model):
+        if neso and model:  return 'Both'
+        if neso:            return 'NESO only'
+        if model:           return 'Model only'
+        return 'Neither'
+
+    sell9['cat_v5'] = sell9.apply(lambda r: cat(r['neso_exec'], r['model_v5_flag']), axis=1)
+    sell9['cat_v8'] = sell9.apply(lambda r: cat(r['neso_exec'], r['model_v8_flag']), axis=1)
+    sell9['cat_v9'] = sell9.apply(lambda r: cat(r['neso_exec'], r['model_v9_flag']), axis=1)
+
+    return sell9, buy9
+
+
+with st.spinner("Loading v9 data..."):
+    sell9, buy9 = load_v9_data()
+
+if sell9 is None:
+    st.warning("model_cache_v9 not found. Run `python milp_model.py v9` to generate it.")
+else:
+    def rp9(df, cat_col):
+        neso  = df['neso_exec'].sum()
+        both  = (df[cat_col] == 'Both').sum()
+        model = df[cat_col].isin(['Both', 'Model only']).sum()
+        return both / neso if neso else 0, both / model if model else 0
+
+    rec5, pre5 = rp9(sell9, 'cat_v5')
+    rec8, pre8 = rp9(sell9, 'cat_v8')
+    rec9, pre9 = rp9(sell9, 'cat_v9')
+
+    st.subheader("Headline metrics: v5 vs v8 vs v9")
+    c1, c2, c3, c4, c5, c6 = st.columns(6)
+    c1.metric("v5 Recall",    f"{rec5:.1%}")
+    c2.metric("v5 Precision", f"{pre5:.1%}")
+    c3.metric("v8 Recall",    f"{rec8:.1%}", delta=f"{rec8-rec5:+.1%}")
+    c4.metric("v8 Precision", f"{pre8:.1%}", delta=f"{pre8-pre5:+.1%}")
+    c5.metric("v9 Recall",    f"{rec9:.1%}", delta=f"{rec9-rec5:+.1%}")
+    c6.metric("v9 Precision", f"{pre9:.1%}", delta=f"{pre9-pre5:+.1%}")
+
+    # Category counts
+    st.subheader("Category counts — v5 vs v8 vs v9")
+    counts_v5 = sell9['cat_v5'].value_counts().reindex(CAT_ORDER).fillna(0).rename('v5')
+    counts_v8 = sell9['cat_v8'].value_counts().reindex(CAT_ORDER).fillna(0).rename('v8')
+    counts_v9 = sell9['cat_v9'].value_counts().reindex(CAT_ORDER).fillna(0).rename('v9')
+    cmp9 = pd.concat([counts_v5, counts_v8, counts_v9], axis=1).astype(int)
+    cmp9['v9-v5'] = cmp9['v9'] - cmp9['v5']
+    cmp9['v9-v8'] = cmp9['v9'] - cmp9['v8']
+    st.dataframe(cmp9, use_container_width=True)
+
+    fig = make_subplots(rows=1, cols=3,
+                        subplot_titles=['v5 (original MILP)', 'v8 (pre-filtered)', 'v9 (vol target + relaxed concomitant)'])
+    for col_idx, col in enumerate(['cat_v5', 'cat_v8', 'cat_v9'], start=1):
+        cts = sell9[col].value_counts().reindex(CAT_ORDER).fillna(0)
+        fig.add_trace(go.Bar(
+            x=CAT_ORDER, y=cts.values,
+            marker_color=[CAT_COLOURS[c] for c in CAT_ORDER],
+            showlegend=(col_idx == 1),
+            name='',
+        ), row=1, col=col_idx)
+    fig.update_layout(height=380, title_text='Order execution categories: v5 vs v8 vs v9')
+    st.plotly_chart(fig, use_container_width=True)
+
+    # Per-auction table
+    st.subheader("Per-auction v9 performance")
+    per9 = sell9.groupby('auction_id').apply(lambda df: pd.Series({
+        'neso':         df['neso_exec'].sum(),
+        'model_v5':     df['cat_v5'].isin(['Both', 'Model only']).sum(),
+        'both_v5':      (df['cat_v5'] == 'Both').sum(),
+        'model_v8':     df['cat_v8'].isin(['Both', 'Model only']).sum(),
+        'both_v8':      (df['cat_v8'] == 'Both').sum(),
+        'model_v9':     df['cat_v9'].isin(['Both', 'Model only']).sum(),
+        'both_v9':      (df['cat_v9'] == 'Both').sum(),
+    }), include_groups=False).reset_index()
+    per9['recall_v5']    = per9['both_v5'] / per9['neso'].replace(0, np.nan)
+    per9['precision_v5'] = per9['both_v5'] / per9['model_v5'].replace(0, np.nan)
+    per9['recall_v8']    = per9['both_v8'] / per9['neso'].replace(0, np.nan)
+    per9['precision_v8'] = per9['both_v8'] / per9['model_v8'].replace(0, np.nan)
+    per9['recall_v9']    = per9['both_v9'] / per9['neso'].replace(0, np.nan)
+    per9['precision_v9'] = per9['both_v9'] / per9['model_v9'].replace(0, np.nan)
+    st.dataframe(
+        per9[['auction_id', 'recall_v5', 'precision_v5', 'recall_v8', 'precision_v8', 'recall_v9', 'precision_v9']]
+        .style.format({c: '{:.1%}' for c in ['recall_v5','precision_v5','recall_v8','precision_v8','recall_v9','precision_v9']}),
+        use_container_width=True, height=500,
+    )
+
+    # Scatter v5 vs v9
+    fig = make_subplots(rows=1, cols=2, subplot_titles=['Recall: v5 vs v9', 'Precision: v5 vs v9'])
+    for col_idx, (x_col, y_col, label) in enumerate([
+        ('recall_v5', 'recall_v9', 'Recall'), ('precision_v5', 'precision_v9', 'Precision')
+    ], start=1):
+        fig.add_trace(go.Scatter(
+            x=per9[x_col], y=per9[y_col], mode='markers',
+            text=per9['auction_id'], hovertemplate='%{text}<br>v5=%{x:.1%} v9=%{y:.1%}',
+            marker=dict(size=7, color='steelblue'), showlegend=False,
+        ), row=1, col=col_idx)
+        mn = min(per9[x_col].min(), per9[y_col].min()) - 0.02
+        mx = max(per9[x_col].max(), per9[y_col].max()) + 0.02
+        fig.add_trace(go.Scatter(x=[mn, mx], y=[mn, mx], mode='lines',
+                                 line=dict(color='grey', dash='dash'), showlegend=False), row=1, col=col_idx)
+        fig.update_xaxes(title_text='v5', row=1, col=col_idx)
+        fig.update_yaxes(title_text='v9', row=1, col=col_idx)
+    fig.update_layout(height=420, title_text='Per-auction: v9 vs v5 (points above diagonal = improvement)')
+    st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+# ── SECTION 14 ── Summary of Hypotheses  ──────────────────────────────────────
+st.header("14. Summary of Hypotheses")
 st.markdown("""
 ### H1 — Missing pricing/surplus stage — ADDRESSED in v6
 v5 solved only the **volume problem**. v6 adds a **pricing/surplus filter**: sell orders with

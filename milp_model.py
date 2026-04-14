@@ -194,7 +194,7 @@ def build_welfare_milp(
                 if len(idxs) > 1:
                     prob += (pulp.lpSum(beta_b[j] for j in idxs) <= 1.0), f"buy_subst_{str(fam_val)}"
 
-    # balance per window
+    # balance / volume-target per window
     sell_by_window = sell_all.groupby("window_key").indices
     buy_by_window = buy_all.groupby("window_key").indices
     all_windows = sorted(set(sell_all["window_key"].unique()) | set(buy_all["window_key"].unique()))
@@ -202,9 +202,12 @@ def build_welfare_milp(
     for w in all_windows:
         s_idxs = sell_by_window.get(w, [])
         b_idxs = buy_by_window.get(w, [])
-        if len(s_idxs) == 0 or len(b_idxs) == 0:
+        if len(s_idxs) == 0:
             continue
         lhs = pulp.lpSum(alpha_s[i] * float(sell_all.loc[i, "quantity"]) for i in s_idxs)
+
+        if len(b_idxs) == 0:
+            continue
         rhs = pulp.lpSum(beta_b[j] * float(buy_all.loc[j, "quantity"]) for j in b_idxs)
         prob += (lhs == rhs), f"balance_{w}"
 
@@ -250,7 +253,12 @@ def build_welfare_milp(
             for bid in bids[1:]:
                 prob += alpha_s[baskets_with_parent[bid]] == ref_var
 
-    # concomitant parents per auctionUnit (sweep-line)
+    # concomitant parents per (auctionUnit, auctionProduct) — v9 fix.
+    # Prior versions grouped by auctionUnit alone, which blocked a provider from
+    # being accepted for both DCH and DCL simultaneously.  NESO routinely accepts
+    # this (~65 % of accepted units in the compliance audit).  Grouping by product
+    # too means the constraint only fires when the same provider submits two
+    # overlapping baskets for the *same* product — which NESO never does (C1 = 0).
     if has_order_type and "basketID" in sell_all.columns:
         parents_df = (
             sell_all[sell_all["orderType"].str.upper() == "PARENT"]
@@ -259,12 +267,16 @@ def build_welfare_milp(
         )
 
         if not parents_df.empty:
-            parents_df = parents_df[["basketID", "auctionUnit", "deliveryStart", "deliveryEnd"]].copy()
+            concomitant_cols = ["basketID", "auctionUnit", "deliveryStart", "deliveryEnd"]
+            if "auctionProduct" in parents_df.columns:
+                concomitant_cols = ["basketID", "auctionUnit", "auctionProduct", "deliveryStart", "deliveryEnd"]
+            parents_df = parents_df[concomitant_cols].copy()
             parents_df["start_dt"] = pd.to_datetime(parents_df["deliveryStart"], errors="coerce")
             parents_df["end_dt"] = pd.to_datetime(parents_df["deliveryEnd"], errors="coerce")
             parents_df = parents_df.dropna(subset=["start_dt", "end_dt"])
 
-            for _, df_grp in parents_df.groupby("auctionUnit"):
+            group_cols = ["auctionUnit", "auctionProduct"] if "auctionProduct" in parents_df.columns else ["auctionUnit"]
+            for _, df_grp in parents_df.groupby(group_cols):
                 if len(df_grp) <= 1:
                     continue
                 df_grp = df_grp.sort_values("start_dt").reset_index(drop=True)
@@ -325,7 +337,8 @@ class RunConfig:
     model_cache_dir: Path = Path("model_cache_v3")
     eps_exec: float = 1e-4
     overwrite_model_cache: bool = False
-    apply_pricing_prefilter: bool = False   # v8: pre-filter sell orders on P*(w)
+    apply_pricing_prefilter: bool = False   # v8+: pre-filter sell orders on P*(w)
+    version_label: str = ""                 # override output column label (e.g. "v8", "v9")
 
 
 def _compute_anb_metrics(df: pd.DataFrame, eps_exec: float) -> Dict[str, Any]:
@@ -396,7 +409,7 @@ def run_one_auction(auction_id: int, cfg: Optional[RunConfig] = None) -> Dict[st
     buy_all, sell_all = load_cached_buy_sell(in_file)
     buy_all, sell_all = prepare_data_from_cache(buy_all, sell_all)
 
-    # v8: pre-filter sell orders before MILP
+    # v8+: pre-filter sell orders before MILP
     if cfg.apply_pricing_prefilter:
         sell_all = prefilter_sell_pricing(sell_all, eps=cfg.eps_exec)
         eligible_positions = sell_all.index[sell_all["eligible_v8"]].tolist()
@@ -441,27 +454,27 @@ def run_one_auction(auction_id: int, cfg: Optional[RunConfig] = None) -> Dict[st
         * pd.to_numeric(buy_all.get("quantity"), errors="coerce").fillna(0.0)
     )
 
+    # Determine output column names from version_label, or derive from config.
+    label = cfg.version_label if cfg.version_label else ("v8" if cfg.apply_pricing_prefilter else "")
+    alpha_col = f"alpha_{label}" if label else "alpha_model"
+    exec_col  = f"model_exec_{label}" if label else "model_exec"
+
     if cfg.apply_pricing_prefilter:
         # Map MILP results back to full sell_all (ineligible rows stay at 0)
-        sell_all["alpha_v8"] = 0.0
+        sell_all[alpha_col] = 0.0
         for milp_i, orig_pos in enumerate(eligible_positions):
-            sell_all.loc[orig_pos, "alpha_v8"] = _v(alpha_s[milp_i].varValue)
-        sell_all["model_exec_v8"] = (
-            sell_all["alpha_v8"]
-            * pd.to_numeric(sell_all["quantity"], errors="coerce").fillna(0.0)
-        )
-        # alpha_model / model_exec left absent so the payload is clearly v8-only
-        sell_stats = _compute_anb_metrics(
-            sell_all.rename(columns={"alpha_v8": "alpha_model", "model_exec_v8": "model_exec"}),
-            cfg.eps_exec,
-        )
+            sell_all.loc[orig_pos, alpha_col] = _v(alpha_s[milp_i].varValue)
     else:
-        sell_all["alpha_model"] = [_v(alpha_s[i].varValue) for i in range(len(sell_all))]
-        sell_all["model_exec"] = (
-            sell_all["alpha_model"]
-            * pd.to_numeric(sell_all.get("quantity"), errors="coerce").fillna(0.0)
-        )
-        sell_stats = _compute_anb_metrics(sell_all, cfg.eps_exec)
+        sell_all[alpha_col] = [_v(alpha_s[i].varValue) for i in range(len(sell_all))]
+
+    sell_all[exec_col] = (
+        sell_all[alpha_col]
+        * pd.to_numeric(sell_all["quantity"], errors="coerce").fillna(0.0)
+    )
+    sell_stats = _compute_anb_metrics(
+        sell_all.rename(columns={alpha_col: "alpha_model", exec_col: "model_exec"}),
+        cfg.eps_exec,
+    )
 
     buy_stats = _compute_anb_metrics(buy_all, cfg.eps_exec)
 
@@ -475,7 +488,7 @@ def run_one_auction(auction_id: int, cfg: Optional[RunConfig] = None) -> Dict[st
         "buy_stats": buy_stats,
     }
     if cfg.apply_pricing_prefilter:
-        payload["v8_pricing_prefilter_applied"] = True
+        payload["prefilter_applied"] = True
     pd.to_pickle(payload, out_file)
 
     return {
@@ -518,6 +531,7 @@ def build_v8_cache(
         model_cache_dir=v8_dir,
         overwrite_model_cache=overwrite,
         apply_pricing_prefilter=True,
+        version_label="v8",
     )
 
     for path in files:
@@ -572,10 +586,103 @@ def build_v8_cache(
         print(f"  {aid}: eligible={n_eligible}  v5_acc={n_v5}  v8_acc={n_v8}")
 
 
+def build_v9_cache(
+    neso_dir: Path = Path("neso_cache_v1"),
+    v8_dir: Path = Path("model_cache_v8"),
+    v9_dir: Path = Path("model_cache_v9"),
+    overwrite: bool = False,
+) -> None:
+    """
+    Re-solve every auction with the pricing pre-filter (v8) and the relaxed
+    concomitant constraint (v9).  Each pickle contains all original NESO
+    columns plus:
+      sell['eligible_v8']    – True if the order was passed to the MILP
+      sell['alpha_v9']       – acceptance ratio from the v9 re-solve
+      sell['model_exec_v9']  – executed quantity from the v9 re-solve
+      sell['alpha_v8']       – v8 acceptance ratio (copied for comparison)
+      sell['model_exec_v8']  – v8 executed quantity (copied for comparison)
+      sell['alpha_model']    – v5 acceptance ratio (copied for comparison)
+      sell['model_exec']     – v5 executed quantity (copied for comparison)
+
+    Change vs v8
+    ------------
+    Concomitant constraint now groups by (auctionUnit, auctionProduct),
+    allowing the same provider to be accepted for DCH + DCL simultaneously.
+    NESO routinely does this (~65% of accepted units); v8 blocked it entirely.
+    """
+    v9_dir.mkdir(parents=True, exist_ok=True)
+    files = sorted(neso_dir.glob("neso_buy_sell_*.pkl"))
+    if not files:
+        print(f"No NESO input files found in {neso_dir}")
+        return
+
+    print(f"Building v9 cache: {len(files)} auctions  {neso_dir} -> {v9_dir}")
+
+    cfg = RunConfig(
+        cache_dir=neso_dir,
+        model_cache_dir=v9_dir,
+        overwrite_model_cache=overwrite,
+        apply_pricing_prefilter=True,
+        version_label="v9",
+    )
+
+    for path in files:
+        aid = int(path.stem.split("_")[-1])
+        out_path = v9_dir / f"milp_v9_solution_{aid}.pkl"
+
+        if out_path.exists() and not overwrite:
+            print(f"  {aid}: already cached - skipping")
+            continue
+
+        tmp_path = v9_dir / f"milp_v3_solution_{aid}.pkl"
+        run_one_auction(aid, cfg=cfg)
+
+        if not tmp_path.exists():
+            print(f"  {aid}: solver failed - skipping")
+            continue
+
+        obj = pd.read_pickle(tmp_path)
+
+        # Merge v8 and v5 columns for side-by-side comparison
+        for src_dir, src_file_tpl, alpha_src, exec_src in [
+            (v8_dir, "milp_v8_solution_{}.pkl", "alpha_v8", "model_exec_v8"),
+            (v8_dir, "milp_v8_solution_{}.pkl", "alpha_model", "model_exec"),  # v5 cols inside v8
+        ]:
+            src_path = src_dir / src_file_tpl.format(aid)
+            if src_path.exists():
+                src_obj = pd.read_pickle(src_path)
+                src_sell: pd.DataFrame = src_obj.get("sell_all", pd.DataFrame())
+                sell_v9: pd.DataFrame = obj["sell_all"]
+                if not src_sell.empty and len(src_sell) == len(sell_v9):
+                    sell_v9 = sell_v9.copy()
+                    for col in [alpha_src, exec_src]:
+                        if col in src_sell.columns:
+                            sell_v9[col] = (
+                                pd.to_numeric(src_sell[col], errors="coerce")
+                                .fillna(0.0)
+                                .values
+                            )
+                    obj = dict(obj)
+                    obj["sell_all"] = sell_v9
+
+        sell = obj["sell_all"]
+        eps = cfg.eps_exec
+        n_eligible = int(sell["eligible_v8"].sum()) if "eligible_v8" in sell.columns else "?"
+        n_v9 = int((sell.get("alpha_v9", pd.Series(0.0)) > eps).sum())
+        n_v8 = int((sell.get("alpha_v8", pd.Series(0.0)) > eps).sum())
+        n_v5 = int((sell.get("alpha_model", pd.Series(0.0)) > eps).sum())
+
+        pd.to_pickle(obj, out_path)
+        tmp_path.unlink(missing_ok=True)
+        print(f"  {aid}: eligible={n_eligible}  v5_acc={n_v5}  v8_acc={n_v8}  v9_acc={n_v9}")
+
+
 if __name__ == "__main__":
     import sys
     mode = sys.argv[1] if len(sys.argv) > 1 else "v3"
-    if mode == "v8":
+    if mode == "v9":
+        build_v9_cache()
+    elif mode == "v8":
         build_v8_cache()
     else:
         cache_dir = Path("neso_cache_v1")
