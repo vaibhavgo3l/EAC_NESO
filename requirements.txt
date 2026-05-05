@@ -4,3 +4,4 @@ pulp>=2.8,<3.0
 highspy
 plotly
 streamlit
+pyarrow
